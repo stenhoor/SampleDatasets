@@ -18,6 +18,7 @@ export { ANCHORS, ANCHOR_IDS, MENU } from './products.ts';
 export { CAFE_SPECS, PLANT_SPECS, DC_SPECS } from './network.ts';
 export { csvRow, csvCell, fixed, money, type Cell } from './format.ts';
 export { Rng, keyOf, mix32 } from './rng.ts';
+export { VIEWS, VIEW_TIERS, buildViews, resolveViews, MemoryViewOut, type ViewDef, type ViewOut } from './views/index.ts';
 export * as dmath from './dmath.ts';
 export * as calendar from './calendar.ts';
 
