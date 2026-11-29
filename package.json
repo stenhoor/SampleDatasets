@@ -1,0 +1,17 @@
+{
+  "name": "smaltset",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Smalt Coffee & Tea: one generated dataset for every smalt project, in tiers from extra small to extra large. Sample data only.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.18" },
+  "exports": { ".": "./src/index.ts", "./node": "./src/node/index.ts" },
+  "bin": { "smaltset": "./src/node/cli.ts" },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json",
+    "check": "npm run typecheck && npm test",
+    "generate": "node src/node/cli.ts"
+  }
+}
