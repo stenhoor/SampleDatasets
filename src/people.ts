@@ -403,12 +403,22 @@ function makeEmployees(seed: number, tier: Tier, net: Network, accounts: Account
     const usd = base * (COUNTRY_PAY[country] ?? 1) * r.range(0.9, 1.12);
     return { salary: Math.round(usd * PER_USD[cur]! * (cur === 'JPY' ? 1 : 100)), currency: cur };
   };
-  /** A position over time: a sequence of holders from `from` to `to`, each staying about `tenure` years. */
-  const position = (key: string, title: string, department: string, site: string, country: string, from: Day, to: Day | null, tenure: number, manager: (day: Day) => number | null): number[] => {
+  /** Who reports to whom: the manager on a day, and the days that can change. */
+  interface Line {
+    at(day: Day): number | null;
+    days(): Day[];
+  }
+  /**
+   * A position over time: a sequence of holders from `from` to `to`, each staying about `tenure` years, the next starting
+   * the day after the last leaves (no vacancies, so a reporting line never breaks). A holder's role is split wherever
+   * their manager changes, so every role names the person who held the manager's post through all of it.
+   */
+  const position = (key: string, title: string, department: string, site: string, country: string, from: Day, to: Day | null, tenure: number, line: Line): number[] => {
     const holders: number[] = [];
     let start = from;
     let k = 0;
     const end = to ?? winTo;
+    const changes = [...new Set(line.days())].sort((a, b) => a - b);
     while (start <= end) {
       const r = Rng.of(seed, 'position', key, k++);
       const stay = Math.max(60, Math.round(r.exponential(tenure * 365)));
@@ -416,38 +426,56 @@ function makeEmployees(seed: number, tier: Tier, net: Network, accounts: Account
       const e = hire(r, country, start, leave <= end ? leave : to !== null && to <= winTo ? to : null);
       holders.push(e.id);
       const { salary, currency } = pay(title, country, r);
-      roles.push({ employee: e.id, title, department, site, manager: manager(start), from: start, to: e.left, salary, currency });
+      const last = e.left ?? end;
+      let segStart = start;
+      let boss = line.at(start);
+      for (const d of changes) {
+        if (d <= start || d > last) continue;
+        const next = line.at(d);
+        if (next === boss) continue;
+        roles.push({ employee: e.id, title, department, site, manager: boss, from: segStart, to: d - 1, salary, currency });
+        segStart = d;
+        boss = next;
+      }
+      roles.push({ employee: e.id, title, department, site, manager: boss, from: segStart, to: e.left, salary, currency });
       if (e.left === null) break;
-      start = e.left + 1 + r.between(0, 20);
+      start = e.left + 1;
     }
     return holders;
   };
-  /** Who held a position on a day. */
+  /** Who held a position on a day (nobody before its first holder starts or after its last leaves). */
   const holderOn = (holders: number[], day: Day): number | null => {
     for (const id of holders) {
       const e = employees[id - 1]!;
       if (e.hired <= day && (e.left === null || e.left >= day)) return id;
     }
-    return holders[0] ?? null;
+    return null;
   };
+  /** The days a position's holder can change. */
+  const daysOf = (holders: number[]): Day[] => holders.flatMap((id) => {
+    const e = employees[id - 1]!;
+    return e.left === null ? [e.hired] : [e.hired, e.left + 1];
+  });
+  const under = (holders: number[]): Line => ({ at: (d) => holderOn(holders, d), days: () => daysOf(holders) });
+  const nobody: Line = { at: () => null, days: () => [] };
   const founded = dayOf(2008, 9, 1);
-  const ceo = position('ceo', 'CEO', 'Executive', 'hq', 'US', founded, null, 12, () => null);
-  const exec = (key: string, title: string, dept: string, from: string) => position(key, title, dept, 'hq', 'US', parseDay(from), null, 6, (d) => holderOn(ceo, d));
+  const ceo = position('ceo', 'CEO', 'Executive', 'hq', 'US', founded, null, 12, nobody);
+  const exec = (key: string, title: string, dept: string, from: string) => position(key, title, dept, 'hq', 'US', parseDay(from), null, 6, under(ceo));
   const coo = exec('coo', 'Chief Operating Officer', 'Operations', '2010-02-01');
   const cfo = exec('cfo', 'Chief Financial Officer', 'Finance', '2011-06-01');
   const cmo = exec('cmo', 'Chief Marketing Officer', 'Marketing', '2012-03-05');
   exec('cto', 'Chief Technology Officer', 'Technology', '2014-01-06');
   exec('cpo', 'Chief People Officer', 'People', '2015-09-07');
-  const vp = (key: string, title: string, dept: string, from: string) => position(key, title, dept, 'hq', 'US', parseDay(from), null, 5, (d) => holderOn(coo, d));
+  const vp = (key: string, title: string, dept: string, from: string) => position(key, title, dept, 'hq', 'US', parseDay(from), null, 5, under(coo));
   const vpRetail = vp('vp-retail', 'VP Retail', 'Retail', '2011-01-03');
   const vpSupply = vp('vp-supply', 'VP Supply Chain', 'Supply Chain', '2012-01-02');
   const vpCoffee = vp('vp-coffee', 'VP Coffee & Tea Sourcing', 'Sourcing', '2009-03-02');
   const vpWholesale = vp('vp-wholesale', 'VP Wholesale', 'Wholesale', '2013-04-01');
   for (let i = 0; i < Math.max(2, Math.round(tier.cafes / 20)); i++) {
-    position(`analyst-${i}`, 'Analyst', i % 2 ? 'Finance' : 'Marketing', 'hq', 'US', founded + 400 + i * 97, null, 3, (d) => holderOn(i % 2 ? cfo : cmo, d));
+    position(`analyst-${i}`, 'Analyst', i % 2 ? 'Finance' : 'Marketing', 'hq', 'US', founded + 400 + i * 97, null, 3, under(i % 2 ? cfo : cmo));
   }
   for (let i = 0; i < Math.max(2, Math.round(tier.cafes / 25)); i++) {
-    position(`buyer-${i}`, 'Buyer', 'Sourcing', 'hq', 'US', founded + 200 + i * 131, null, 4, (d) => holderOn(vpCoffee, d));
+    position(`buyer-${i}`, 'Buyer', 'Sourcing', 'hq', 'US', founded + 200 + i * 131, null, 4, under(vpCoffee));
   }
   // Regional directors: one per region with cafés. On 2024-01-01 the regions are redrawn: Canada leaves North America
   // East for a region of its own, with its own director (the reorganisation the story records).
@@ -455,8 +483,9 @@ function makeEmployees(seed: number, tier: Tier, net: Network, accounts: Account
   const directors = new Map<string, number[]>();
   const regionOfCafe = (c: Cafe, day: Day) => (c.city.country === 'CA' ? (day >= REORG ? 'CAN' : 'US') : c.city.country === 'US' ? 'US' : c.city.country);
   for (const c of net.cafes) {
-    for (const key of [regionOfCafe(c, dayOf(2020, 1, 1)), regionOfCafe(c, winTo)]) {
-      if (!directors.has(key)) directors.set(key, position(`director-${key}`, 'Regional Director', 'Retail', 'hq', key === 'CAN' ? 'CA' : key === 'US' ? 'US' : key, key === 'CAN' ? REORG : dayOf(2011, 1, 3), null, 5, (d) => holderOn(vpRetail, d)));
+    // Every region a café's manager can report to, whatever the window (a café's roles run to its closing day).
+    for (const key of [regionOfCafe(c, dayOf(2020, 1, 1)), regionOfCafe(c, winTo), regionOfCafe(c, REORG)]) {
+      if (!directors.has(key)) directors.set(key, position(`director-${key}`, 'Regional Director', 'Retail', 'hq', key === 'CAN' ? 'CA' : key === 'US' ? 'US' : key, key === 'CAN' ? REORG : dayOf(2011, 1, 3), null, 5, under(vpRetail)));
     }
   }
   // Café managers report to their region's director, which for Canada's cafés changes on the reorganisation day: their
@@ -464,36 +493,32 @@ function makeEmployees(seed: number, tier: Tier, net: Network, accounts: Account
   for (const c of net.cafes) {
     const site = `cafe:${c.id}`;
     const country = c.city.country;
-    const managerOf = (d: Day) => holderOn(directors.get(regionOfCafe(c, d))!, d);
+    const managerOf: Line = {
+      at: (d) => holderOn(directors.get(regionOfCafe(c, d)) ?? [], d),
+      days: () => [REORG, ...[...new Set([regionOfCafe(c, dayOf(2020, 1, 1)), regionOfCafe(c, winTo), regionOfCafe(c, REORG)])].flatMap((k) => daysOf(directors.get(k) ?? []))],
+    };
     const mgrs = position(`cafe-${c.id}-manager`, 'Café Manager', 'Retail', site, country, c.opened - 30, c.closed, 4, managerOf);
-    if (country === 'CA' && c.opened < REORG && (c.closed === null || c.closed > REORG)) {
-      // Split the role held across the reorganisation into before and after, with the new director after.
-      for (const role of roles.filter((x) => x.site === site && x.title === 'Café Manager' && x.from < REORG && (x.to === null || x.to >= REORG))) {
-        const after: EmployeeRole = { ...role, from: REORG, manager: holderOn(directors.get('CAN')!, REORG) };
-        role.to = REORG - 1;
-        roles.push(after);
-      }
-    }
+    // Canada's café managers report to Canada's director from the reorganisation: the line splits their role there.
     const staff = Math.max(2, tier.staffPerCafe - 1);
     for (let k = 0; k < staff; k++) {
       const title = k === 0 ? 'Shift Supervisor' : 'Barista';
-      position(`cafe-${c.id}-staff-${k}`, title, 'Retail', site, country, c.opened - 14 + k * 3, c.closed, title === 'Barista' ? 1.4 : 2.5, (d) => holderOn(mgrs, d));
+      position(`cafe-${c.id}-staff-${k}`, title, 'Retail', site, country, c.opened - 14 + k * 3, c.closed, title === 'Barista' ? 1.4 : 2.5, under(mgrs));
     }
   }
   for (const p of net.plants) {
     const site = `plant:${p.id}`;
-    const mgrs = position(`plant-${p.id}-manager`, 'Plant Manager', 'Supply Chain', site, p.city.country, p.opened - 60, p.closed, 6, (d) => holderOn(vpSupply, d));
+    const mgrs = position(`plant-${p.id}-manager`, 'Plant Manager', 'Supply Chain', site, p.city.country, p.opened - 60, p.closed, 6, under(vpSupply));
     const n = Math.max(3, Math.round(tier.staffPerCafe * 1.5));
-    for (let k = 0; k < n; k++) position(`plant-${p.id}-op-${k}`, k < 2 ? 'Shift Lead' : 'Operator', 'Supply Chain', site, p.city.country, p.opened - 20 + k * 2, p.closed, k < 2 ? 4 : 3, (d) => holderOn(mgrs, d));
+    for (let k = 0; k < n; k++) position(`plant-${p.id}-op-${k}`, k < 2 ? 'Shift Lead' : 'Operator', 'Supply Chain', site, p.city.country, p.opened - 20 + k * 2, p.closed, k < 2 ? 4 : 3, under(mgrs));
   }
   for (const d of net.dcs) {
     const site = `dc:${d.id}`;
-    const mgrs = position(`dc-${d.id}-manager`, 'DC Manager', 'Supply Chain', site, d.city.country, d.opened - 45, d.closed, 5, (day) => holderOn(vpSupply, day));
-    for (let k = 0; k < Math.max(2, Math.round(tier.staffPerCafe / 2)); k++) position(`dc-${d.id}-assoc-${k}`, 'Warehouse Associate', 'Supply Chain', site, d.city.country, d.opened - 10 + k, d.closed, 2, (day) => holderOn(mgrs, day));
+    const mgrs = position(`dc-${d.id}-manager`, 'DC Manager', 'Supply Chain', site, d.city.country, d.opened - 45, d.closed, 5, under(vpSupply));
+    for (let k = 0; k < Math.max(2, Math.round(tier.staffPerCafe / 2)); k++) position(`dc-${d.id}-assoc-${k}`, 'Warehouse Associate', 'Supply Chain', site, d.city.country, d.opened - 10 + k, d.closed, 2, under(mgrs));
   }
   // Account managers: one per fifty accounts, each account looked after by one.
   const ams: number[][] = [];
-  for (let i = 0; i < Math.max(1, Math.ceil(accounts.length / 50)); i++) ams.push(position(`am-${i}`, 'Account Manager', 'Wholesale', 'hq', 'US', dayOf(2013, 6, 3) + i * 41, null, 3.5, (d) => holderOn(vpWholesale, d)));
+  for (let i = 0; i < Math.max(1, Math.ceil(accounts.length / 50)); i++) ams.push(position(`am-${i}`, 'Account Manager', 'Wholesale', 'hq', 'US', dayOf(2013, 6, 3) + i * 41, null, 3.5, under(vpWholesale)));
   for (const a of accounts) a.manager = holderOn(ams[a.id % ams.length]!, Math.max(a.opened, dayOf(2013, 6, 3)));
   void hq;
   return { employees, roles };

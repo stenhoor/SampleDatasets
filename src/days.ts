@@ -7,7 +7,7 @@
  * window, so a day is the same whatever came before it except through stock, which is the one thing a day inherits.
  * The pass starts eight weeks before the window to settle stock and its forecasts, and writes nothing until the window.
  */
-import { holidays, iso, localToInstant, isoUtc, wallClock, weekday, ymd, dayOf, ZONES, type Day, type Holiday } from './calendar.ts';
+import { holidays, iso, localToInstant, isoUtc, parseDay, wallClock, weekday, ymd, dayOf, ZONES, type Day, type Holiday } from './calendar.ts';
 import { LEAVES, type Channel, type Leaf } from './catalog.ts';
 import { cos, exp, log, pow, pow10 } from './dmath.ts';
 import { fixed, type Cell } from './format.ts';
@@ -18,6 +18,7 @@ import { at, PRICE_CHANGES } from './prices.ts';
 import { cropAt, lifeAt, seasonAt, ANCHOR_IDS, type Product, type Sku } from './products.ts';
 import { keyOf, Rng, unit } from './rng.ts';
 import { TABLE_BY_NAME } from './schema.ts';
+import { TIERS } from './tiers.ts';
 import type { Sink } from './sink.ts';
 import { closures2020, EVENT_DAY } from './stories.ts';
 import { standardCost } from './bom.ts';
@@ -30,14 +31,14 @@ type OrderChannel = (typeof CH)[number];
 const RETAIL: Channel[] = ['shelf', 'online', 'wholesale'];
 const EPOCH = dayOf(2008, 1, 1);
 
-const HOURS_CAFE = [0, 0, 0, 0, 0, 0, 0.3, 1.4, 2, 1.6, 1.1, 1, 1.3, 1.1, 0.9, 0.9, 0.8, 0.6, 0.4, 0.25, 0.15, 0.1, 0, 0];
+export const HOURS_CAFE = [0, 0, 0, 0, 0, 0, 0.3, 1.4, 2, 1.6, 1.1, 1, 1.3, 1.1, 0.9, 0.9, 0.8, 0.6, 0.4, 0.25, 0.15, 0.1, 0, 0];
 const HOURS_ONLINE = [0.3, 0.15, 0.1, 0.08, 0.08, 0.1, 0.3, 0.6, 0.8, 0.9, 1, 1, 1.2, 1.1, 1, 1, 1, 1.1, 1.2, 1.5, 1.7, 1.6, 1.1, 0.6];
 const CASH: Record<string, number> = { JP: 0.45, DE: 0.35, AU: 0.15, US: 0.2, GB: 0.15, CA: 0.12, FR: 0.2, MX: 0.5, CH: 0.25, NL: 0.1, SE: 0.03, IE: 0.15, ES: 0.3, IT: 0.35, PL: 0.3, NZ: 0.12 };
 const CARRIERS = ['Swiftlark Post', 'Coastline Parcel', 'Meridian Freightways', 'Bluefinch Express', 'Harborline Logistics'];
 const RETURN_REASONS = ['damaged', 'defective', 'not as described', 'changed mind', 'wrong item'] as const;
 
 /** Opening hours by format: first and last hour (24-hour clock); Sundays an hour shorter at each end. */
-const OPEN: Record<Cafe['format'], [number, number]> = { flagship: [7, 21], cafe: [7, 19], kiosk: [6, 18], shop: [10, 19] };
+export const OPEN: Record<Cafe['format'], [number, number]> = { flagship: [7, 21], cafe: [7, 19], kiosk: [6, 18], shop: [10, 19] };
 
 export interface DayStats {
   orders: number;
@@ -299,21 +300,32 @@ export function runDays(w: World, sink: Sink, want: (t: string) => boolean, capa
   }
 
   // ------------------------------------------------------------ calibration
-  const expected = { cafe: 0, online: 0, wholesale: 0, subs: 0 };
-  for (let day = w.from; day <= w.to; day++) {
-    for (const c of net.cafes) expected.cafe += cafeLambda(c, day);
-    for (let c = 0; c < C; c++) expected.online += onlineLambda(c, day);
-    for (const a of people.accounts) expected.wholesale += accountLambda(a, day);
-  }
+  // A tier's order targets are for its own window. Rates are set there, so a shorter or longer window asked for runs the
+  // same business at the same rates rather than squeezing the targets into it.
+  const demandOver = (from: Day, to: Day) => {
+    const e = { cafe: 0, online: 0, wholesale: 0 };
+    for (let day = from; day <= to; day++) {
+      for (const c of net.cafes) e.cafe += cafeLambda(c, day);
+      for (let c = 0; c < C; c++) e.online += onlineLambda(c, day);
+      for (const a of people.accounts) e.wholesale += accountLambda(a, day);
+    }
+    return e;
+  };
+  const expected = { ...demandOver(w.from, w.to), subs: 0 };
+  const ownFrom = parseDay(TIERS[w.tier.name].from);
+  const ownTo = parseDay(TIERS[w.tier.name].to);
+  const own = ownFrom === w.from && ownTo === w.to ? expected : demandOver(ownFrom, ownTo);
   for (const s of subs) {
     const first = Math.max(s.start, w.from);
     const last = Math.min(s.end ?? w.to, w.to);
     if (last >= first) expected.subs += Math.floor((last - first) / (s.every * 7)) + 1;
   }
-  const cafeScale = expected.cafe > 0 ? w.tier.cafeTickets / expected.cafe : 0;
-  const onlineTarget = Math.max(w.tier.onlineOrders * 0.35, w.tier.onlineOrders - expected.subs);
+  const cafeScale = own.cafe > 0 ? w.tier.cafeTickets / own.cafe : 0;
+  // Online orders share the window's part of the target with subscriptions' deliveries.
+  const share = own.online > 0 ? expected.online / own.online : 0;
+  const onlineTarget = Math.max(w.tier.onlineOrders * share * 0.35, w.tier.onlineOrders * share - expected.subs);
   const onlineScale = expected.online > 0 ? onlineTarget / expected.online : 0;
-  const wholesaleScale = expected.wholesale > 0 ? w.tier.wholesaleOrders / expected.wholesale : 0;
+  const wholesaleScale = own.wholesale > 0 ? w.tier.wholesaleOrders / own.wholesale : 0;
 
   // ------------------------------------------------------------ stock
   const stock = new Float64Array(N * D);
@@ -417,12 +429,28 @@ export function runDays(w: World, sink: Sink, want: (t: string) => boolean, capa
   // Capacity: each capability's minutes a week follow what is asked of them, slowly (a plant adds shifts over months),
   // so a sudden surge outruns them.
   const capScale = new Map<string, number>();
+  const sizeScale = new Map<string, number>();
   const contractCap = new Float64Array(N);
   const cobaltSkus = new Set<number>();
   const containsCobalt = (item: string, day: Day, depth = 0): boolean => depth < 6 && w.bom.childrenOn(item, day).some((r) => r.child === 'RM-COBALT' || containsCobalt(r.child, day, depth + 1));
   for (const s of skus) if (s.options.some((o) => o.code === 'SMB') && containsCobalt(w.bom.skuItem(s), w.to)) cobaltSkus.add(s.id);
   const cobaltOut: [Day, Day] = [EVENT_DAY['cobalt-outage']!, EVENT_DAY['cobalt-outage']! + 119];
   const finalCaps = (s: Sku) => w.bom.routingOf(w.bom.skuItem(s));
+  // The minutes a unit of a SKU takes upstream (roasting and blending a coffee, blending a tea): plants' capacities are
+  // sized for these too, though only a SKU's own steps ration what is made.
+  const upMemo = new Map<string, Map<string, number>>();
+  const upstreamOf = (item: string, day: Day): Map<string, number> => {
+    const hit = upMemo.get(item);
+    if (hit) return hit;
+    const out = new Map<string, number>();
+    for (const r of w.bom.childrenOn(item, day)) {
+      if (w.bom.items.get(r.child)?.source !== 'make') continue;
+      for (const rt of w.bom.routingOf(r.child)) out.set(rt.capability, (out.get(rt.capability) ?? 0) + r.qty * rt.minutes);
+      for (const [c, m] of upstreamOf(r.child, day)) out.set(c, (out.get(c) ?? 0) + r.qty * m);
+    }
+    upMemo.set(item, out);
+    return out;
+  };
 
   // ------------------------------------------------------------ truth accumulators
   const hourly = w.tier.hourly;
@@ -542,6 +570,13 @@ export function runDays(w: World, sink: Sink, want: (t: string) => boolean, capa
     if (!list) heirsOf.set(o.heir, (list = []));
     list.push({ home: homeOfCafe.get(o.id)!, closed: o.closed });
   }
+  // Customers fade before they leave: from 180 days before their last day they come in and order less, down to 15% as
+  // often, so who is about to leave can be learned from what they did (the ML view's churn).
+  const fadeOf = (core: CustomerCore, day: Day): number => {
+    if (core.left === null) return 1;
+    const ahead = core.left - day;
+    return ahead >= 180 ? 1 : 0.15 + (0.85 * ahead) / 180;
+  };
   const drawCafeCustomer = (r: Rng, cafe: Cafe, day: Day): CustomerCore | null => {
     const own = homeOfCafe.get(cafe.id);
     const inherited = (heirsOf.get(cafe.id) ?? []).filter((x) => x.closed < day).map((x) => x.home);
@@ -553,7 +588,7 @@ export function runDays(w: World, sink: Sink, want: (t: string) => boolean, capa
       const core = people.core(id);
       if (core.joined > day || (core.left !== null && core.left < day) || !core.member) continue;
       if (h.cafe !== cafe.id && core.fate !== 'follows') continue;
-      if (r.next() * 8 > core.visits) continue;
+      if (r.next() * 8 > core.visits * fadeOf(core, day)) continue;
       return core;
     }
     return null;
@@ -574,7 +609,7 @@ export function runDays(w: World, sink: Sink, want: (t: string) => boolean, capa
         const cafe = cafeById.get(h.cafe)!;
         if (cafe.closed !== null && cafe.closed < day && core.fate === 'leaves') continue;
       }
-      if (r.next() * 20 > core.orders) continue;
+      if (r.next() * 20 > core.orders * fadeOf(core, day)) continue;
       return core;
     }
     return null;
@@ -1055,6 +1090,7 @@ export function runDays(w: World, sink: Sink, want: (t: string) => boolean, capa
     // What each SKU at each centre needs: enough for its cover, less what it holds and has on order.
     const want_: { s: Sku; dc: number; qty: number; make: boolean }[] = [];
     const asked = new Map<string, number>();
+    const askedUp = new Map<string, number>();
     const openCaps = new Set<string>();
     for (const pl of net.plants) for (const span of pl.capabilities) if (shareOn(pl, span.capability, day) > 0) openCaps.add(span.capability);
     const makeOf = new Map<number, boolean>();
@@ -1081,6 +1117,7 @@ export function runDays(w: World, sink: Sink, want: (t: string) => boolean, capa
       const qty = Math.ceil(need);
       want_.push({ s: sku, dc: k, qty, make });
       if (make) for (const rt of finalCaps(sku)) asked.set(rt.capability, (asked.get(rt.capability) ?? 0) + qty * rt.minutes);
+      if (make) for (const [c, m] of upstreamOf(w.bom.skuItem(sku), day)) askedUp.set(c, (askedUp.get(c) ?? 0) + qty * m);
     }
     // Capacity: rationed where asked outruns it; it follows the asking slowly.
     const ratio = new Map<string, number>();
@@ -1090,9 +1127,19 @@ export function runDays(w: World, sink: Sink, want: (t: string) => boolean, capa
       if (scale === undefined || day < w.from - 14) scale = (minutes * 1.3) / Math.max(0.05, capShare);
       else scale += 0.04 * ((minutes * 1.15) / Math.max(0.05, capShare) - scale);
       capScale.set(cap, scale);
-      capacityOf.set(cap, scale);
       const capacity = scale * capShare;
       ratio.set(cap, Math.min(1, capacity / Math.max(1, minutes)));
+    }
+    // What each capability is sized for: the SKUs' own steps and the steps upstream of them, followed as rationing's is.
+    const sized = new Map(asked);
+    for (const [cap, minutes] of askedUp) sized.set(cap, (sized.get(cap) ?? 0) + minutes);
+    for (const [cap, minutes] of sized) {
+      let scale = sizeScale.get(cap);
+      const capShare = net.plants.reduce((sum, pl) => sum + shareOn(pl, cap as never, day), 0);
+      if (scale === undefined || day < w.from - 14) scale = (minutes * 1.3) / Math.max(0.05, capShare);
+      else scale += 0.04 * ((minutes * 1.15) / Math.max(0.05, capShare) - scale);
+      sizeScale.set(cap, scale);
+      capacityOf.set(cap, scale);
     }
     const contract = net.suppliers.find((sp) => sp.kind === 'contract' && sp.onboarded <= day && (sp.offboarded === null || sp.offboarded >= day)) ?? net.suppliers.find((sp) => sp.kind === 'contract');
     // A contract maker's capacity a SKU: one a week for all its centres, following what they ask for slowly.

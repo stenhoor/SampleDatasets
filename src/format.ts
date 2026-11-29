@@ -52,6 +52,8 @@ const NEEDS_QUOTES = /[",\r\n]|^\s|\s$/;
 /** One CSV cell (RFC 4180): empty for null, quoted when it holds a comma, a quote, a line break or edge spaces. */
 export function csvCell(v: Cell): string {
   if (v === null || v === undefined) return '';
+  // An empty string is written quoted, so it reads apart from NULL (an empty field).
+  if (v === '') return '""';
   if (typeof v === 'number') {
     if (!Number.isInteger(v)) throw new Error(`format a non-whole number before writing it: ${v}`);
     return String(v);

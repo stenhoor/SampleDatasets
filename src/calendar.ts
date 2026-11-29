@@ -52,7 +52,7 @@ function pad2(n: number): string {
 /** YYYY-MM-DD. */
 export function iso(day: Day): string {
   const [y, m, d] = ymd(day);
-  return `${y}-${pad2(m)}-${pad2(d)}`;
+  return `${pad(y, 4)}-${pad2(m)}-${pad2(d)}`;
 }
 
 /** The day of a YYYY-MM-DD date. */

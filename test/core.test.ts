@@ -235,7 +235,27 @@ describe('the small tier tells the story', () => {
     assert.ok(odds(heat, heatAll) > odds(rest, restAll) * 1.3, `${heat}/${heatAll} vs ${rest}/${restAll}`);
   });
 
-  test('a day’s parts are keyed by the day: the window’s last day is the same whether the window starts in 2022 or 2024', () => {
-    void parseDay;
+  test('a shorter window runs the same business: its days have the café tickets the tier’s own window has on them', () => {
+    const own = build('xs');
+    const short = new MemorySink();
+    generate(makeWorld({ tier: 'xs', seed: 1, from: '2025-11-01', to: '2025-12-31' }), short);
+    const tickets = (sink: MemorySink) => {
+      const byDay = new Map<string, number>();
+      for (const o of sink.objects('orders')) {
+        const day = (o.ordered_local as string).slice(0, 10);
+        if (o.channel === 'cafe' && day >= '2025-11-01') byDay.set(day, (byDay.get(day) ?? 0) + 1);
+      }
+      return [...byDay.entries()].sort();
+    };
+    // Each day's count is drawn from its own rate and key; only a ticket lost to an empty shelf can differ, since stock
+    // depends on where the run began.
+    const a = new Map(tickets(own.sink));
+    const b = new Map(tickets(short));
+    assert.ok(a.size > 30, 'the tier’s own window has café days in its last two months');
+    const sum = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0);
+    assert.ok(Math.abs(sum(b) - sum(a)) <= 0.05 * sum(a), `${sum(b)} tickets against ${sum(a)}`);
+    const same = [...a].filter(([d, n]) => b.get(d) === n).length;
+    assert.ok(same >= 0.8 * a.size, `${same} of ${a.size} days the same`);
+    assert.ok(parseDay('2025-11-01') > 0);
   });
 });
