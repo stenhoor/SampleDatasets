@@ -1,5 +1,5 @@
 {
-  "name": "@smaltworks/smaltset",
+  "name": "@smaltworks/sampledatasets",
   "version": "0.1.0",
   "private": true,
   "description": "Smalt Coffee & Tea: one generated dataset for every smalt project, in tiers from extra small to extra large. Sample data only.",

@@ -1,10 +1,10 @@
 # SampleDatasets
 
-**Smalt Coffee & Tea: one generated dataset for every smalt project.** smaltset, the generator here, makes a fictional
-coffee and tea company (roasteries, a glassworks, an equipment plant in Monterrey, cafés, an online shop, wholesale
-accounts, green coffee from real origins) on real geography, from a seed, in five sizes, with time, a story, hidden
-truth and messy daily feeds, and each smalt project's own view of it. Sample data only: the people, businesses and
-figures are generated.
+**Smalt Coffee & Tea: one generated dataset for every smalt project.** smaltset, the generator here (the package
+`@smaltworks/sampledatasets`, its command `smaltset`), makes a fictional coffee and tea company (roasteries, a
+glassworks, an equipment plant in Monterrey, cafés, an online shop, wholesale accounts, green coffee from real origins)
+on real geography, from a seed, in five sizes, with time, a story, hidden truth and messy daily feeds, and each smalt
+project's own view of it. Sample data only: the people, businesses and figures are generated.
 
 ## Quick start
 
@@ -29,7 +29,7 @@ and entity counts).
 In a page or a worker (no Node APIs in `src/`):
 
 ```ts
-import { makeWorld, generate, MemorySink } from '@smaltworks/smaltset';
+import { makeWorld, generate, MemorySink } from '@smaltworks/sampledatasets';
 const sink = new MemorySink();
 generate(makeWorld({ tier: 'xs', seed: 1 }), sink);
 sink.objects('orders');
@@ -57,14 +57,14 @@ node src/node/cli.ts --out ../data/s --tier s --views all
 pin there is built with one):
 
 ```json
-"@smaltworks/smaltset": {"repo": "stenhoor/SampleDatasets", "ref": "<the 40-character commit>"}
+"@smaltworks/sampledatasets": {"repo": "stenhoor/SampleDatasets", "ref": "<the 40-character commit>"}
 ```
 
 `npm run deps` builds and installs it, and it never reaches `package.json` or the lockfile. Then:
 
 ```ts
-import { makeWorld, generate, MemorySink } from '@smaltworks/smaltset'; // in Node, a page or a worker
-import { writeDataset } from '@smaltworks/smaltset/node'; // files, in Node
+import { makeWorld, generate, MemorySink } from '@smaltworks/sampledatasets'; // in Node, a page or a worker
+import { writeDataset } from '@smaltworks/sampledatasets/node'; // files, in Node
 ```
 
 and `npx smaltset --out DIR --tier xs --views all` runs the CLI. To take a newer generator, move the pin: the commit

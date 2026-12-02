@@ -25,7 +25,7 @@ data only.
   feeds' sources, planting and writing.
 - `src/node/`: the only code that touches files: the CSV sink, the writer, the CLI.
 - `test/vectors/`: the reference hashes of `xs` and `s` at seed 1 with every view.
-- `dist/`: built, never committed. The package's entry points (`@smaltworks/smaltset`, `@smaltworks/smaltset/node`) and
+- `dist/`: built, never committed. The package's entry points (`@smaltworks/sampledatasets`, `@smaltworks/sampledatasets/node`) and
   its `smaltset` CLI point there; other repositories pin a commit of this repository in their `packed.json` and
   `scripts/fetch-packed.mjs` builds it (README.md, "Using it from another repository").
 

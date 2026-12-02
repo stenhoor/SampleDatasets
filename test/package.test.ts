@@ -28,8 +28,8 @@ describe('the package', () => {
   });
 
   test('loads by its own name, and writes the extra-small tier as the reference hashes say', async () => {
-    const pkg = (await import('@smaltworks/smaltset' as string)) as typeof import('../src/index.ts');
-    const node = (await import('@smaltworks/smaltset/node' as string)) as typeof import('../src/node/index.ts');
+    const pkg = (await import('@smaltworks/sampledatasets' as string)) as typeof import('../src/index.ts');
+    const node = (await import('@smaltworks/sampledatasets/node' as string)) as typeof import('../src/node/index.ts');
     const sink = new pkg.MemorySink();
     pkg.generate(pkg.makeWorld({ tier: 'xs', seed: 1 }), sink);
     assert.ok(sink.rows('orders').length > 1000, 'generates in memory, as a page would');
