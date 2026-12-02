@@ -3,3 +3,5 @@ data/
 node_modules/
 # The pinned builds of the smalt repositories (scripts/fetch-packed.mjs).
 .cache/
+# What `npm run build` writes for other repositories to install.
+dist/

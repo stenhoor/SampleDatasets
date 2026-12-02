@@ -1,12 +1,12 @@
 /**
  * smaltset: Smalt Coffee & Tea, one generated dataset for every smalt project. Sample data only.
  *
- *   import { makeWorld, generate, MemorySink } from 'smaltset';
+ *   import { makeWorld, generate, MemorySink } from '@smaltworks/smaltset';
  *   const sink = new MemorySink();
  *   generate(makeWorld({ tier: 'xs', seed: 1 }), sink);
  *   sink.objects('orders');
  *
- * Plain ES2022 with no Node APIs: it runs in a page or a worker as well as in Node. `smaltset/node` writes files.
+ * Plain ES2022 with no Node APIs: it runs in a page or a worker as well as in Node. `@smaltworks/smaltset/node` writes files.
  */
 export { makeWorld, type Options, type World } from './world.ts';
 export { generate, GROUPS, resolveTables } from './generate.ts';

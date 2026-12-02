@@ -39,6 +39,41 @@ The same seed and tier give the same bytes in Node and in a browser: no `Math.ex
 `Intl` or `Date` reaches an output (`src/dmath.ts` builds its own from exact operations), numbers are written only as
 whole numbers or fixed-point strings, and `manifest.json` holds every file's SHA-256 and no time of making.
 
+## Using it from another repository
+
+A commit, a seed and a size always give the same bytes, so a repository pins a commit and generates what it needs.
+
+**Files, from a checkout,** with nothing to install:
+
+```bash
+git clone https://github.com/stenhoor/SampleDatasets
+```
+
+```bash
+node src/node/cli.ts --out ../data/s --tier s --views all
+```
+
+**A package, pinned like the other smalt packages.** In the repository's `packed.json`, beside its smaltdb pin (every
+pin there is built with one):
+
+```json
+"@smaltworks/smaltset": {"repo": "stenhoor/SampleDatasets", "ref": "<the 40-character commit>"}
+```
+
+`npm run deps` builds and installs it, and it never reaches `package.json` or the lockfile. Then:
+
+```ts
+import { makeWorld, generate, MemorySink } from '@smaltworks/smaltset'; // in Node, a page or a worker
+import { writeDataset } from '@smaltworks/smaltset/node'; // files, in Node
+```
+
+and `npx smaltset --out DIR --tier xs --views all` runs the CLI. To take a newer generator, move the pin: the commit
+says what moved, and a change to the data is one the reference hashes made someone record.
+
+**Changing it:** a branch and a pull request here, with CI passing. A change that moves the data rewrites the reference
+hashes and says what moved and why in its commit message; a repository that pins an older commit keeps its data until
+it moves the pin.
+
 ## Sizes
 
 | Tier | Window | Cafés | Plants | Centres | Products | Customers | Café tickets | Online | Wholesale | For |
@@ -126,7 +161,8 @@ npm run check
 ```
 
 `npm ci` installs TypeScript 7 (as `typescript7`), Node's types and smaltlp, pinned to a commit of
-`stenhoor/smaltlp` in `package.json`. smaltdb and smaltql aren't on npm yet: `packed.json` pins each to a commit, and
+`stenhoor/smaltlp` in `package.json`, and builds `dist/`: the JavaScript and type declarations other repositories
+install (`npm run build`, `scripts/build.mjs`; this repository runs `src/` itself, and `npm run check` builds first). smaltdb and smaltql aren't on npm yet: `packed.json` pins each to a commit, and
 `npm run deps` (`scripts/fetch-packed.mjs`, as in the other smalt repositories) builds and installs them, again after
 every `npm ci`. `npm run deps:latest` moves those pins to the latest commit of each repository's `main`; keep a move
 only if `npm run check` passes. The generator itself depends on none of them.
@@ -137,5 +173,7 @@ only if `npm run check` passes. The generator itself depends on none of them.
 - `src/views/`: each project's view (`index.ts` lists them); `src/views/lp/` the LP model, its writers and its exact
   solvers; `src/views/feeds/` the feeds' sources, planting and writing.
 - `src/node/`: the CSV sink, the writer and the CLI.
+- `test/package.test.ts`: the built package holds what it should, loads by its name, writes `xs` byte for byte as the
+  reference hashes say, and its CLI runs.
 
 CI (`.github/workflows/ci.yml`) runs `npm run check` on every push.
