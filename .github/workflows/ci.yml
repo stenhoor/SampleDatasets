@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+# A branch's newer push stops its older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  same-bytes:
+    name: The small tier, every view, twice, byte for byte
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The generator has no dependencies, so no install is needed to run it.
+      - run: node src/node/cli.ts --out "$RUNNER_TEMP/a" --tier s --views all
+      - run: node src/node/cli.ts --out "$RUNNER_TEMP/b" --tier s --views all
+      - run: diff -r "$RUNNER_TEMP/a" "$RUNNER_TEMP/b"

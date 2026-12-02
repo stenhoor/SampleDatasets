@@ -6,7 +6,7 @@
 - **Tier:** 1 (project-wide): it gives every repository the same test and demo data, and proposes a new repository
 - **Repositories:** every repository that tests or demonstrates with data: smaltdb and its plugins, smaltql, smaltdf,
   smaltts, smaltcy, smaltlp, smaltml, smaltgl, smaltbi, smaltnb, smaltui, smaltkit, smaltai, smaltfl, smalt-brand's site
-  kit; built for now in smaltfl's `tools/smaltset/`
+  kit; built in `stenhoor/SampleDatasets` (moved from smaltfl's `tools/smaltset/` on 2026-12-02)
 - **Builds on:** smaltgl ADR 0001 (generated data on real geography); smaltdb ADR 0033 (system-time history only);
   smaltworks STANDARDS.md (TypeScript only, no outside code without the owner's yes, every choice has a source)
 
@@ -188,9 +188,10 @@ reading it, flagged in `truth_reviews`.
 
 ## Questions for the owner
 
-1. **Where it lives and what it's called.** It is built in smaltfl's `tools/smaltset/` because that was the session's
-   repository. Proposal: its own repository, `stenhoor/smaltset`, published like the other kits, and pinned by the
-   repositories that use it (a new pin is the maintainers' to approve).
+1. **Where it lives.** Decided on 2026-12-02: its own repository, `stenhoor/SampleDatasets`, where the generator keeps
+   the name smaltset. Still open: whether it is published, and as what (`@smaltworks/smaltset` is proposed, like the
+   kits), and whether its tests pin smaltdb, smaltql and smaltlp so that CI checks the SQL and LP answers on them, as
+   was done by hand (a new pin is the maintainers' to approve).
 2. **Parquet.** No TypeScript writer exists, and the Parquet fixtures were written by pyarrow on purpose, as an
    independent writer. Options: CSV only (today); write Parquet with pyarrow offline from the CSV files, as the fixtures
    are; or a TypeScript writer (new code, and not independent of the reader it would test).

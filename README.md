@@ -1,19 +1,23 @@
-# smaltset
+# SampleDatasets
 
-**Smalt Coffee & Tea: one generated dataset for every smalt project.** A fictional coffee and tea company (roasteries,
-a glassworks, an equipment plant in Monterrey, cafés, an online shop, wholesale accounts, green coffee from real
-origins) on real geography, generated from a seed in five sizes, with time, a story, hidden truth and messy daily
-feeds. Sample data only: the people, businesses and figures are generated.
+**Smalt Coffee & Tea: one generated dataset for every smalt project,** made by smaltset, the generator in this
+repository. A fictional coffee and tea company (roasteries, a glassworks, an equipment plant in Monterrey, cafés, an
+online shop, wholesale accounts, green coffee from real origins) on real geography, generated from a seed in five
+sizes, with time, a story, hidden truth and messy daily feeds. Sample data only: the people, businesses and figures
+are generated.
 
 It is the "Superstore" the family didn't have: the same company, keys and facts for the engine and its languages
 (smaltdb, smaltql, smaltdf, smaltts, smaltcy), the compute kits (smaltlp, smaltml, smaltgl) and the apps (smaltbi,
 smaltnb, smaltui, smaltkit, smaltai, smaltfl). [DESIGN.md](DESIGN.md) is the proposal and its sources;
 [docs/survey/](docs/survey/) holds the four surveys of every repository it was designed from.
 
-> Status: built in smaltfl's `tools/` for review. Where it should live is the first of the owner's questions in
-> DESIGN.md.
+> Status: moved here from smaltfl's `tools/smaltset` on 2026-12-02, with its history. DESIGN.md is a draft ADR; its
+> questions are open except where it says decided.
 
 ## Quick start
+
+The generator needs nothing but Node 22.18 or later; `npm ci` adds only what the checks use (TypeScript 7 and Node's
+types).
 
 ```bash
 node src/node/cli.ts --out ./data/xs --tier xs --views all
@@ -107,9 +111,11 @@ What each view's truth was checked against:
 - **LP:** every answer is worked out exactly without a solver (min-cost flow, an exact rational simplex, enumeration,
   dynamic programming), and every one was matched by smaltlp itself from all four inputs (free MPS, fixed MPS, LP and
   tables) at `xs`, `s` and `m`. MILP answers are at a relative gap of 0: smaltlp's default `gapRel` of 1e-4 may stop a
-  little short.
-- **Answers:** all 14 match on the in-process smaltdb engine with smaltql at `xs` and `s`. The `xs` check runs in the
-  tests, through smaltfl's `node_modules`, and skips itself where those can't be found.
+  little short. `node scripts/check-lp.ts --smaltlp ../smaltlp xs s` runs that check again against a checkout of
+  smaltlp.
+- **Answers:** all 14 match on the in-process smaltdb engine with smaltql at `xs` and `s` (checked from smaltfl, which
+  pins both). The answers test runs that check where smaltdb and smaltql are installed, and skips it here, where they
+  aren't (DESIGN.md, question 1).
 - **Feeds:** smaltfl's own readers check the data list, the deliveries, the versions and the story.
 - **ML:** churn reaches a held-out AUC of about 0.72 at `s`, and the true return probabilities score 0.80.
 
@@ -123,9 +129,16 @@ What each view's truth was checked against:
   `src/views/feeds/` the feeds' sources, planting and writing.
 - `src/node/`: the CSV sink, the writer and the CLI.
 - `test/`: `node --test test/*.test.ts` (foundations, the core's facts and story, every view).
+- `scripts/check-lp.ts`: every LP answer against smaltlp.
+- `docs/survey/`: the four surveys of every smalt repository the design is sourced from.
+
+```bash
+npm ci
+```
 
 ```bash
 npm run check
 ```
 
-(The typecheck uses smaltfl's TypeScript 7 at `../../node_modules`.)
+CI (`.github/workflows/ci.yml`) runs the typecheck and the tests, and writes the small tier with every view twice to
+check that the bytes are the same.

@@ -1,2 +1,3 @@
 # Datasets written by the CLI (the quick start writes ./data/<tier>).
 data/
+node_modules/
