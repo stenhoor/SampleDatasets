@@ -8,10 +8,11 @@ data only.
 
 | Command | What it does |
 |---|---|
-| `npm ci` | TypeScript 7 (the `typescript7` alias), Node's types and smaltlp (a commit pinned in `package.json`) |
+| `npm ci` | TypeScript 7 (the `typescript7` alias), Node's types and smaltlp (a commit pinned in `package.json`); it builds `dist/` too |
 | `npm run deps` | Builds and installs smaltdb and smaltql from the commits in `packed.json` (`scripts/fetch-packed.mjs`); again after every `npm ci` |
 | `npm run deps:latest` | Moves those pins to each repository's latest `main` (`-- --check` only says which are behind) |
-| `npm run check` | The typecheck, then `node --test test/*.test.ts` (about 15 s) |
+| `npm run build` | `dist/`: the JavaScript and type declarations other repositories install (`scripts/build.mjs`, silent on stdout) |
+| `npm run check` | The typecheck, the build, then `node --test test/*.test.ts` (about 20 s) |
 | `node src/node/cli.ts --out DIR --tier xs\|s\|m\|l\|xl [--views all]` | Writes a dataset: `core/`, `views/<view>/`, `schema.json`, `schema.sql`, `manifest.json` |
 
 ## Layout
@@ -24,6 +25,9 @@ data only.
   feeds' sources, planting and writing.
 - `src/node/`: the only code that touches files: the CSV sink, the writer, the CLI.
 - `test/vectors/`: the reference hashes of `xs` and `s` at seed 1 with every view.
+- `dist/`: built, never committed. The package's entry points (`@smaltworks/sampledatasets`, `@smaltworks/sampledatasets/node`) and
+  its `smaltset` CLI point there; other repositories pin a commit of this repository in their `packed.json` and
+  `scripts/fetch-packed.mjs` builds it (README.md, "Using it from another repository").
 
 ## Rules
 
@@ -41,6 +45,9 @@ data only.
   `SMALTSET_WRITE_VECTORS=1 node --test test/vectors.test.ts` and say in the commit message what moved and why. The
   tests of the stories the data tells (`test/core.test.ts`) are decisions too, not things to loosen to make a change
   pass.
+- **Other repositories depend on it.** Keep the package's entry points and the CLI's options working, and keep
+  `scripts/build.mjs` silent on stdout (fetch-packed reads `npm pack --json` there while npm runs `prepare`). A change
+  that moves the data reaches them only when they move their pin.
 - **Answers are checked, not assumed:** every LP answer by smaltlp from all four inputs, the SQL answers on smaltdb
   and smaltql, the feeds against their hashes and the core.
 - **Pins:** smaltdb and smaltql in `packed.json`, smaltlp in `package.json`, all `stenhoor`'s repositories, never a
