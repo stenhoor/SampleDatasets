@@ -15,14 +15,14 @@ function build(tier: 'xs' | 's'): { w: World; core: MemorySink; answers: Answer[
   return { w, core, answers: answersOf({ world: w, core }) };
 }
 
-/** smaltdb and smaltql, where they can be found (in smaltfl's node_modules): the SQL is checked on the engine then. */
-async function engine(): Promise<{ openMemory(): { exec(sql: string): void; prepare(sql: string): { run(p: unknown[]): unknown }; query(sql: string): { columns: string[]; rows: unknown[][] } } } | null> {
+/** smaltdb and smaltql, the builds pinned in packed.json (`npm run deps` installs them, again after every `npm ci`). */
+async function engine(): Promise<{ openMemory(): { exec(sql: string): void; prepare(sql: string): { run(p: unknown[]): unknown }; query(sql: string): { columns: string[]; rows: unknown[][] } } }> {
   try {
     await import('@smaltworks/smaltql/register' as string);
     const m = (await import('smaltdb/engine' as string)) as { Database: { openMemory(): never } };
     return m.Database;
-  } catch {
-    return null;
+  } catch (e) {
+    throw new Error(`smaltdb and smaltql aren't installed: run \`npm run deps\` (again after every npm ci). ${String(e)}`);
   }
 }
 
@@ -69,9 +69,8 @@ describe('the answers view', () => {
     assert.deepEqual(doc.questions[0]!.expected.rows, xs.answers[0]!.rows);
   });
 
-  test('on the engine, every question’s SQL gives its expected rows', async (t) => {
+  test('on the engine, every question’s SQL gives its expected rows', async () => {
     const Database = await engine();
-    if (!Database) return t.skip('smaltdb and smaltql are not installed here');
     const tables = Object.values(TABLE_BY_NAME).filter((x) => xs.answers.some((a) => a.tables.includes(x.name)));
     const db = Database.openMemory();
     db.exec(ddl(tables));

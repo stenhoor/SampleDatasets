@@ -1,0 +1,4 @@
+{
+  "smaltdb": {"repo": "stenhoor/smaltdb", "ref": "1a995ea01fafee6b346b9ee8aa074ac2efe5c5c7"},
+  "@smaltworks/smaltql": {"repo": "stenhoor/smaltql", "ref": "6aa16323b4712ca4837178aa6c7d68fa8de3f80e"}
+}

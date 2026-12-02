@@ -1,22 +1,34 @@
 {
-  "name": "smaltset",
+  "name": "@smaltworks/smaltset",
   "version": "0.1.0",
   "private": true,
   "description": "Smalt Coffee & Tea: one generated dataset for every smalt project, in tiers from extra small to extra large. Sample data only.",
   "type": "module",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/stenhoor/SampleDatasets.git" },
-  "engines": { "node": ">=22.18" },
-  "exports": { ".": "./src/index.ts", "./node": "./src/node/index.ts" },
-  "bin": { "smaltset": "./src/node/cli.ts" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stenhoor/SampleDatasets.git"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node/index.ts"
+  },
+  "bin": {
+    "smaltset": "./src/node/cli.ts"
+  },
   "scripts": {
     "test": "node --test test/*.test.ts",
     "typecheck": "node node_modules/typescript7/bin/tsc -p tsconfig.json",
     "check": "npm run typecheck && npm test",
     "generate": "node src/node/cli.ts",
-    "check:lp": "node scripts/check-lp.ts"
+    "deps": "node scripts/fetch-packed.mjs",
+    "deps:latest": "node scripts/latest-packed.mjs"
   },
   "devDependencies": {
+    "@smaltworks/smaltlp": "github:stenhoor/smaltlp#1dbe10a3941c832d9ba76e1ea11793ee42d061ae",
     "@types/node": "^22.20.5",
     "typescript7": "npm:typescript@~7.0.2"
   }

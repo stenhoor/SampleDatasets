@@ -23,17 +23,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run check
-
-  same-bytes:
-    name: The small tier, every view, twice, byte for byte
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # smaltdb and smaltql aren't on npm yet: build the commits pinned in packed.json and install them, kept by the pins.
+      - uses: actions/cache@v4
         with:
-          node-version: 22
-      # The generator has no dependencies, so no install is needed to run it.
-      - run: node src/node/cli.ts --out "$RUNNER_TEMP/a" --tier s --views all
-      - run: node src/node/cli.ts --out "$RUNNER_TEMP/b" --tier s --views all
-      - run: diff -r "$RUNNER_TEMP/a" "$RUNNER_TEMP/b"
+          path: |
+            .cache/packed/*.tgz
+            .cache/packed/*-files
+          key: packed-${{ hashFiles('packed.json') }}
+      - run: npm run deps
+      # The tests include the reference hashes of xs and s with every view, and smaltlp's and smaltdb's own answers.
+      - run: npm run check

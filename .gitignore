@@ -1,3 +1,5 @@
 # Datasets written by the CLI (the quick start writes ./data/<tier>).
 data/
 node_modules/
+# The pinned builds of the smalt repositories (scripts/fetch-packed.mjs).
+.cache/

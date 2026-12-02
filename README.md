@@ -1,23 +1,14 @@
 # SampleDatasets
 
-**Smalt Coffee & Tea: one generated dataset for every smalt project,** made by smaltset, the generator in this
-repository. A fictional coffee and tea company (roasteries, a glassworks, an equipment plant in Monterrey, cafés, an
-online shop, wholesale accounts, green coffee from real origins) on real geography, generated from a seed in five
-sizes, with time, a story, hidden truth and messy daily feeds. Sample data only: the people, businesses and figures
-are generated.
-
-It is the "Superstore" the family didn't have: the same company, keys and facts for the engine and its languages
-(smaltdb, smaltql, smaltdf, smaltts, smaltcy), the compute kits (smaltlp, smaltml, smaltgl) and the apps (smaltbi,
-smaltnb, smaltui, smaltkit, smaltai, smaltfl). [DESIGN.md](DESIGN.md) is the proposal and its sources;
-[docs/survey/](docs/survey/) holds the four surveys of every repository it was designed from.
-
-> Status: moved here from smaltfl's `tools/smaltset` on 2026-12-02, with its history. DESIGN.md is a draft ADR; its
-> questions are open except where it says decided.
+**Smalt Coffee & Tea: one generated dataset for every smalt project.** smaltset, the generator here, makes a fictional
+coffee and tea company (roasteries, a glassworks, an equipment plant in Monterrey, cafés, an online shop, wholesale
+accounts, green coffee from real origins) on real geography, from a seed, in five sizes, with time, a story, hidden
+truth and messy daily feeds, and each smalt project's own view of it. Sample data only: the people, businesses and
+figures are generated.
 
 ## Quick start
 
-The generator needs nothing but Node 22.18 or later; `npm ci` adds only what the checks use (TypeScript 7 and Node's
-types).
+The generator needs nothing but Node 22.18 or later.
 
 ```bash
 node src/node/cli.ts --out ./data/xs --tier xs --views all
@@ -38,7 +29,7 @@ and entity counts).
 In a page or a worker (no Node APIs in `src/`):
 
 ```ts
-import { makeWorld, generate, MemorySink } from 'smaltset';
+import { makeWorld, generate, MemorySink } from '@smaltworks/smaltset';
 const sink = new MemorySink();
 generate(makeWorld({ tier: 'xs', seed: 1 }), sink);
 sink.objects('orders');
@@ -106,39 +97,45 @@ Mexico's last daylight-saving change.
 | `answers` | smaltdb, smaltql, smaltbi, smaltai | 14 questions with SQL and expected rows (recursive CTEs, windows, valid-time joins, semi-additive stock, `NOT IN` with NULLs) |
 | `zoo` | every reader | 118 edge values: safe-integer limits, empty and NULL, leading zeros, Unicode, CSV traps, boundary dates and times |
 
-What each view's truth was checked against:
+## Checks
 
-- **LP:** every answer is worked out exactly without a solver (min-cost flow, an exact rational simplex, enumeration,
-  dynamic programming), and every one was matched by smaltlp itself from all four inputs (free MPS, fixed MPS, LP and
-  tables) at `xs`, `s` and `m`. MILP answers are at a relative gap of 0: smaltlp's default `gapRel` of 1e-4 may stop a
-  little short. `node scripts/check-lp.ts --smaltlp ../smaltlp xs s` runs that check again against a checkout of
-  smaltlp.
-- **Answers:** all 14 match on the in-process smaltdb engine with smaltql at `xs` and `s` (checked from smaltfl, which
-  pins both). The answers test runs that check where smaltdb and smaltql are installed, and skips it here, where they
-  aren't (DESIGN.md, question 1).
-- **Feeds:** smaltfl's own readers check the data list, the deliveries, the versions and the story.
-- **ML:** churn reaches a held-out AUC of about 0.72 at `s`, and the true return probabilities score 0.80.
+`npm run check` runs the typecheck and the tests (`node --test test/*.test.ts`, about 15 s):
 
-## Layout
+- **The stories the data tells,** day by day (`test/core.test.ts`): the frost, the viral kettle, the closures, the
+  churn wave, daylight saving, a shorter window at the same rates.
+- **Every view's answers:** each LP answer is worked out exactly here (min-cost flow, an exact rational simplex,
+  enumeration, dynamic programming) and smaltlp must agree from all four of its inputs (`test/lp-smaltlp.test.ts`;
+  integer programs at a gap of 0); the 14 SQL answers must come back from smaltdb and smaltql
+  (`test/view-answers.test.ts`); the feeds' files must match their hashes and the core's rows.
+- **The reference hashes** (`test/vectors/`): `xs` and `s` at seed 1 with every view, file for file. A change that moves
+  a byte of either is made on purpose: rewrite them with `SMALTSET_WRITE_VECTORS=1 node --test test/vectors.test.ts`
+  and say what moved in the commit message.
 
-- `src/`: the generator, plain ES2022. `world.ts` (everything that doesn't change day by day), `days.ts` (the
-  day-by-day pass), `dims.ts` (the other tables), `schema.ts`, `generate.ts`; foundations `rng.ts`, `dmath.ts`,
-  `calendar.ts`, `format.ts`, `geo.ts`, `names.ts`; the model `catalog.ts`, `materials.ts`, `products.ts`,
-  `network.ts`, `people.ts`, `prices.ts`, `bom.ts`, `weather.ts`, `stories.ts`, `text.ts`, `tiers.ts`.
-- `src/views/`: the views (`index.ts` lists them); `src/views/lp/` the LP model, its writers and its exact solvers;
-  `src/views/feeds/` the feeds' sources, planting and writing.
-- `src/node/`: the CSV sink, the writer and the CLI.
-- `test/`: `node --test test/*.test.ts` (foundations, the core's facts and story, every view).
-- `scripts/check-lp.ts`: every LP answer against smaltlp.
-- `docs/survey/`: the four surveys of every smalt repository the design is sourced from.
+## Developing
 
 ```bash
 npm ci
 ```
 
 ```bash
+npm run deps
+```
+
+```bash
 npm run check
 ```
 
-CI (`.github/workflows/ci.yml`) runs the typecheck and the tests, and writes the small tier with every view twice to
-check that the bytes are the same.
+`npm ci` installs TypeScript 7 (as `typescript7`), Node's types and smaltlp, pinned to a commit of
+`stenhoor/smaltlp` in `package.json`. smaltdb and smaltql aren't on npm yet: `packed.json` pins each to a commit, and
+`npm run deps` (`scripts/fetch-packed.mjs`, as in the other smalt repositories) builds and installs them, again after
+every `npm ci`. `npm run deps:latest` moves those pins to the latest commit of each repository's `main`; keep a move
+only if `npm run check` passes. The generator itself depends on none of them.
+
+- `src/`: the generator, plain ES2022 with no Node APIs. `world.ts` builds what doesn't change day by day, `days.ts` is
+  the day-by-day pass, `dims.ts` the other tables, `schema.ts` describes every table, `tiers.ts` the sizes,
+  `stories.ts` the events; `rng.ts`, `dmath.ts`, `calendar.ts` and `format.ts` keep the bytes the same everywhere.
+- `src/views/`: each project's view (`index.ts` lists them); `src/views/lp/` the LP model, its writers and its exact
+  solvers; `src/views/feeds/` the feeds' sources, planting and writing.
+- `src/node/`: the CSV sink, the writer and the CLI.
+
+CI (`.github/workflows/ci.yml`) runs `npm run check` on every push.
